@@ -1,0 +1,156 @@
+<header class="topbar">
+  <a class="brand" (click)="setView('home')"><span class="brand-mark">J</span> JNTU</a>
+  <nav>
+    <button class="nav-link" (click)="setView('home')">Home</button>
+    <button class="nav-link" *ngIf="isLoggedIn" (click)="setView('exams')">Exams</button>
+    <button class="nav-link" *ngIf="isLoggedIn" (click)="setView('results')">Results</button>
+    <button class="nav-link" (click)="setView('contact')">Contact</button>
+    <button class="nav-link" *ngIf="isLoggedIn" (click)="setView('feedback')">Feedback</button>
+    <button class="nav-link" *ngIf="isAdmin" (click)="setView('admin')">Admin</button>
+  </nav>
+  <div class="account">
+    <span *ngIf="user" class="welcome">Hi, {{ user.name }}</span>
+    <button *ngIf="isLoggedIn" class="button button-outline small" (click)="logout()">Logout</button>
+    <button *ngIf="!isLoggedIn" class="button button-primary small" (click)="setView('login')">Login</button>
+  </div>
+</header>
+
+<main class="container">
+  <div *ngIf="message" class="notice success">{{ message }}</div>
+  <div *ngIf="error" class="notice error">{{ error }}</div>
+
+  <section *ngIf="view === 'home'" class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">ONLINE EXAMINATION PORTAL</p>
+      <h1>Learn. Practice.<br><span>Measure your progress.</span></h1>
+      <p class="lead">A simple place to take online examinations and track your results.</p>
+      <div class="actions">
+        <button class="button button-primary" *ngIf="!isLoggedIn" (click)="setView('register')">Create student account</button>
+        <button class="button button-primary" *ngIf="isLoggedIn" (click)="setView('exams')">View available exams</button>
+        <button class="button button-outline" *ngIf="!isLoggedIn" (click)="setView('login')">Sign in</button>
+      </div>
+    </div>
+    <div class="hero-panel">
+      <div class="panel-icon">✓</div>
+      <h3>Your examinations, organised</h3>
+      <p>Access available tests, submit answers and review saved results.</p>
+      <div class="mini-stat"><strong>01</strong><span>Student examination portal</span></div>
+      <div class="mini-stat"><strong>02</strong><span>Automatic result calculation</span></div>
+      <div class="mini-stat"><strong>03</strong><span>Admin exam management</span></div>
+    </div>
+  </section>
+
+  <section *ngIf="view === 'login' || view === 'register'" class="form-card narrow">
+    <p class="eyebrow">{{ view === 'login' ? 'WELCOME BACK' : 'STUDENT ACCOUNT' }}</p>
+    <h2>{{ view === 'login' ? 'Sign in to your account' : 'Create your account' }}</h2>
+    <form (ngSubmit)="view === 'login' ? login() : register()" #auth="ngForm">
+      <label *ngIf="view === 'register'">Full name
+        <input name="name" [(ngModel)]="authForm.name" required minlength="2" placeholder="Enter your name">
+      </label>
+      <label>Email address
+        <input type="email" name="email" [(ngModel)]="authForm.email" required email placeholder="you@example.com">
+      </label>
+      <label>Password
+        <input type="password" name="password" [(ngModel)]="authForm.password" required minlength="8" placeholder="At least 8 characters">
+      </label>
+      <button class="button button-primary full" [disabled]="auth.invalid || loading">{{ loading ? 'Please wait…' : (view === 'login' ? 'Login' : 'Register') }}</button>
+    </form>
+    <p class="switch-text" *ngIf="view === 'login'">New student? <a (click)="setView('register')">Create an account</a></p>
+    <p class="switch-text" *ngIf="view === 'register'">Already registered? <a (click)="setView('login')">Sign in</a></p>
+  </section>
+
+  <section *ngIf="view === 'exams'" class="page-section">
+    <div class="section-heading"><div><p class="eyebrow">STUDENT AREA</p><h2>Available examinations</h2></div></div>
+    <div class="cards" *ngIf="exams.length; else noExams">
+      <article class="exam-card" *ngFor="let exam of exams">
+        <span class="tag">Published</span><h3>{{ exam.title }}</h3>
+        <p>{{ exam.description || 'Test your knowledge with this examination.' }}</p>
+        <div class="card-meta"><span>{{ exam.questions.length }} questions</span><span>{{ exam.durationMinutes }} minutes</span></div>
+        <button class="button button-primary" (click)="startExam(exam)">Start examination</button>
+      </article>
+    </div>
+    <ng-template #noExams><div class="empty-state">No published examinations are available yet.</div></ng-template>
+  </section>
+
+  <section *ngIf="view === 'take-exam' && activeExam" class="page-section">
+    <p class="eyebrow">EXAMINATION IN PROGRESS</p><h2>{{ activeExam.title }}</h2>
+    <p class="muted">{{ activeExam.durationMinutes }} minutes · {{ activeExam.questions.length }} questions</p>
+    <article class="question-card" *ngFor="let q of activeExam.questions; let i = index">
+      <h3>{{ i + 1 }}. {{ q.text }}</h3>
+      <label class="option" *ngFor="let option of q.options; let j = index">
+        <input type="radio" [name]="'q' + i" [value]="j" [(ngModel)]="answers[i]">
+        <span>{{ option }}</span>
+      </label>
+    </article>
+    <button class="button button-primary" (click)="submitExam()">Submit examination</button>
+  </section>
+
+  <section *ngIf="view === 'results'" class="page-section">
+    <p class="eyebrow">PERFORMANCE</p><h2>{{ isAdmin ? 'All student results' : 'My examination results' }}</h2>
+    <div class="table-wrap" *ngIf="results.length; else noResults">
+      <table><thead><tr><th>Student / Exam</th><th>Score</th><th>Total</th><th>Submitted</th></tr></thead>
+        <tbody><tr *ngFor="let r of results">
+          <td>{{ isAdmin ? r.student?.name : r.exam?.title }}<small *ngIf="isAdmin">{{ r.exam?.title }}</small></td>
+          <td>{{ r.score }}</td><td>{{ r.totalMarks }}</td><td>{{ r.submittedAt | date:'medium' }}</td>
+        </tr></tbody>
+      </table>
+    </div>
+    <ng-template #noResults><div class="empty-state">No results to display yet.</div></ng-template>
+  </section>
+
+  <section *ngIf="view === 'admin' && isAdmin" class="page-section">
+    <p class="eyebrow">ADMINISTRATION</p><h2>Exam management</h2>
+    <div class="admin-grid">
+      <div class="form-card">
+        <h3>{{ editingExamId ? 'Update examination' : 'Create examination' }}</h3>
+        <form (ngSubmit)="saveExam()" #exam="ngForm">
+          <label>Exam title<input name="title" [(ngModel)]="examForm.title" required></label>
+          <label>Description<textarea name="description" [(ngModel)]="examForm.description" rows="2"></textarea></label>
+          <label>Duration in minutes<input type="number" name="duration" [(ngModel)]="examForm.durationMinutes" min="1" required></label>
+          <label>Questions <span class="hint">One per line: Question | Option 1 | Option 2 | Option 3 | correct index (0-based)</span>
+            <textarea name="questions" [(ngModel)]="examForm.questionsText" rows="7" required placeholder="Capital of India? | Delhi | Mumbai | Chennai | 0"></textarea>
+          </label>
+          <button class="button button-primary" [disabled]="exam.invalid">{{ editingExamId ? 'Save changes' : 'Create exam' }}</button>
+          <button type="button" class="button button-outline" *ngIf="editingExamId" (click)="editingExamId=''; examForm.title=''; examForm.description=''; examForm.questionsText=''">Cancel edit</button>
+        </form>
+      </div>
+      <div>
+        <h3>Existing examinations</h3>
+        <article class="admin-exam" *ngFor="let examItem of exams">
+          <div><strong>{{ examItem.title }}</strong><small>{{ examItem.questions.length }} questions</small></div>
+          <div class="actions"><button class="text-button" (click)="editExam(examItem)">Edit</button><button class="text-button danger-text" (click)="deleteExam(examItem._id)">Delete</button></div>
+        </article>
+      </div>
+    </div>
+    <h3 class="subheading">Feedback received</h3>
+    <div class="simple-list"><p *ngFor="let f of feedbackItems">{{ f.student?.name }} — {{ f.rating }}/5 — {{ f.comments }}</p><p *ngIf="!feedbackItems.length" class="muted">No feedback received.</p></div>
+    <h3 class="subheading">Contact messages</h3>
+    <div class="simple-list"><p *ngFor="let c of contactItems"><strong>{{ c.subject }}</strong> — {{ c.name }} ({{ c.email }}): {{ c.message }}</p><p *ngIf="!contactItems.length" class="muted">No contact messages.</p></div>
+  </section>
+
+  <section *ngIf="view === 'contact'" class="form-card narrow">
+    <p class="eyebrow">GET IN TOUCH</p><h2>Contact us</h2>
+    <form (ngSubmit)="sendContact()" #contact="ngForm">
+      <label>Name<input name="name" [(ngModel)]="contactForm.name" required minlength="2"></label>
+      <label>Email<input type="email" name="email" [(ngModel)]="contactForm.email" required email></label>
+      <label>Subject<input name="subject" [(ngModel)]="contactForm.subject" required></label>
+      <label>Message<textarea name="message" [(ngModel)]="contactForm.message" required minlength="5" rows="5"></textarea></label>
+      <button class="button button-primary" [disabled]="contact.invalid">Send message</button>
+    </form>
+  </section>
+
+  <section *ngIf="view === 'feedback'" class="form-card narrow">
+    <p class="eyebrow">YOUR OPINION MATTERS</p><h2>Share feedback</h2>
+    <form (ngSubmit)="sendFeedback()" #feedback="ngForm">
+      <label>Rating
+        <select name="rating" [(ngModel)]="feedbackForm.rating" required>
+          <option [ngValue]="5">5 - Excellent</option><option [ngValue]="4">4 - Very good</option>
+          <option [ngValue]="3">3 - Good</option><option [ngValue]="2">2 - Fair</option><option [ngValue]="1">1 - Needs improvement</option>
+        </select>
+      </label>
+      <label>Comments<textarea name="comments" [(ngModel)]="feedbackForm.comments" rows="5" maxlength="1000"></textarea></label>
+      <button class="button button-primary">Submit feedback</button>
+    </form>
+  </section>
+</main>
+<footer><span>JNTU · Online Examination and Result Management System</span></footer>
